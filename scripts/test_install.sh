@@ -30,12 +30,23 @@ run --skill workflow-youtrack
 [[ -d "$target/ticket-writing" ]] || fail 'YouTrack selection omitted ticket writing'
 diff -qr "$source_dir/ticket-writing" "$target/ticket-writing" >/dev/null || fail 'Different ticket-writing installation'
 echo 'PASS: YouTrack includes platform-independent ticket writing'
+release_target="$scratch/release skills"
+bash "$scripts_dir/install.sh" --target "$release_target" --skill workflow-release --skill workflow-release --dry-run >"$output"
+[[ ! -e "$release_target" ]] || fail 'Release preview wrote files'
+bash "$scripts_dir/install.sh" --target "$release_target" --skill workflow-release --skill workflow-release >"$output"
+for skill in workflow-release workflow-youtrack ticket-writing; do
+    diff -qr "$source_dir/$skill" "$release_target/$skill" >/dev/null || fail 'Missing or different release dependency'
+done
+[[ ! -e "$release_target/workflow-pr" && ! -e "$release_target/workflow-commit" ]] || fail 'Release selection installed unrelated delivery skills'
+bash "$scripts_dir/install.sh" --target "$release_target" --skill workflow-release >"$output"
+[[ "$(grep -c '^unchanged ' "$output")" == 3 ]] || fail 'Release repeat install changed components'
+echo 'PASS: release selection, preview, exact instructions, transitive dependencies, deduplication, and repeat installation'
 run
 for skill in "$source_dir"/*; do
     diff -qr "$skill" "$target/$(basename -- "$skill")" >/dev/null || fail 'Missing dependency or different installation'
 done
 run
-[[ "$(grep -c '^unchanged ' "$output")" == 4 ]] || fail 'Repeat install changed skills'
+[[ "$(grep -c '^unchanged ' "$output")" == 5 ]] || fail 'Repeat install changed skills'
 echo 'PASS: preview, dependencies, duplicate selections, paths with spaces, repeat install'
 
 printf '\nLocal edit\n' >> "$target/workflow-commit/SKILL.md"
@@ -438,4 +449,50 @@ done
 project_run
 [[ "$(grep -c '^unchanged ' "$output")" == 11 ]] || fail 'Three documentation audiences were not deduplicated'
 echo 'PASS: user documenter selection, prefix, unchanged instructions, dependencies, and all three audience routes'
+# Release assessment is optional, project-routed, and pulls its explicit YouTrack skill.
+release_agent_skills="$scratch/release-agent/skills"
+release_agent_target="$scratch/release-agent/agents"
+bash "$scripts_dir/install.sh" --target "$release_agent_skills" --agents-target "$release_agent_target" \
+    --agent release_assessor --prefix sample --dry-run >"$output"
+[[ ! -e "$release_agent_skills" && ! -e "$release_agent_target" ]] || fail 'Release agent preview wrote files'
+bash "$scripts_dir/install.sh" --target "$release_agent_skills" --agents-target "$release_agent_target" \
+    --agent release_assessor --prefix sample >"$output"
+grep -Fqx 'name = "sample_release_assessor"' "$release_agent_target/sample_release_assessor.toml" || fail 'Release agent identity was not prefixed'
+diff -u <(tail -n +2 "$scripts_dir/../agents/release_assessor.toml") \
+    <(tail -n +2 "$release_agent_target/sample_release_assessor.toml") || fail 'Release agent instructions changed during install'
+for skill in workflow-release workflow-youtrack ticket-writing; do
+    diff -qr "$source_dir/$skill" "$release_agent_skills/$skill" >/dev/null || fail 'Release agent omitted or changed dependency'
+done
+[[ ! -e "$release_agent_skills/workflow-pr" && ! -e "$release_agent_target/sample_workflow_coordinator.toml" ]] || fail 'Release agent installed unrelated delivery components'
+bash "$scripts_dir/install.sh" --target "$release_agent_skills" --agents-target "$release_agent_target" \
+    --agent release_assessor --prefix sample >"$output"
+[[ "$(grep -c '^unchanged ' "$output")" == 4 ]] || fail 'Release agent repeat install changed components'
+release_project="$scratch/release-project"
+mkdir -p "$release_project"
+printf '# Release assessment fixture\n' > "$release_project/AGENTS.md"
+cat > "$release_project/.agent-workflow" <<'CONFIG'
+prefix=sample
+role.coordinator=workflow_coordinator
+role.releaser=none
+required_roles=coordinator
+stages=check_release
+CONFIG
+release_status=0
+bash "$scripts_dir/install.sh" --project "$release_project" >"$output" 2>&1 || release_status=$?
+[[ "$release_status" == 2 ]] || fail 'Release check accepted missing releaser'
+[[ ! -e "$release_project/.codex" && ! -e "$release_project/.agents" ]] || fail 'Missing release role rejection wrote components'
+sed 's/role.releaser=none/role.releaser=release_assessor/' "$release_project/.agent-workflow" > "$scratch/release-valid-config"
+cp "$scratch/release-valid-config" "$release_project/.agent-workflow"
+bash "$scripts_dir/install.sh" --project "$release_project" --dry-run >"$output"
+[[ ! -e "$release_project/.codex" && ! -e "$release_project/.agents" ]] || fail 'Release project preview wrote components'
+bash "$scripts_dir/install.sh" --project "$release_project" >"$output"
+[[ -f "$release_project/.codex/agents/sample_workflow_coordinator.toml" && -f "$release_project/.codex/agents/sample_release_assessor.toml" ]] || fail 'Project release role missing'
+[[ ! -e "$release_project/.codex/agents/sample_typescript_backend_coder.toml" ]] || fail 'Assessment-only project installed a coder'
+for skill in workflow-release workflow-youtrack ticket-writing workflow-pr workflow-commit; do
+    [[ -f "$release_project/.agents/skills/$skill/SKILL.md" ]] || fail 'Release project dependency missing'
+done
+cmp -s "$scratch/release-valid-config" "$release_project/.agent-workflow" || fail 'Release installation rewrote project config'
+bash "$scripts_dir/install.sh" --project "$release_project" >"$output"
+[[ "$(grep -c '^unchanged ' "$output")" == 7 ]] || fail 'Release project repeat install changed components'
+echo 'PASS: release assessor prefix, instructions, dependencies, repeat install, missing-role preflight, and assessment-only project setup'
 echo 'All installer checks passed.'

@@ -169,6 +169,7 @@ if [[ -n "$project" ]]; then
             code) needed_role=coder ;;
             test) needed_role=tester ;;
             documentation) needed_role=documenter ;;
+            check_release) needed_role=releaser ;;
             commit|verify_ticket|publish_pr) : ;;
             *) fail "Unknown project workflow stage: $stage" ;;
         esac
@@ -193,6 +194,7 @@ for agent in ${agent_selected[@]+"${agent_selected[@]}"}; do
     case "$agent" in
         roadmap_design) selected+=(ticket-writing workflow-pr) ;;
         workflow_coordinator) selected+=(ticket-writing workflow-pr) ;;
+        release_assessor) selected+=(workflow-release) ;;
         typescript_backend_coder) selected+=(ticket-writing workflow-pr) ;;
         backend_tester) selected+=(ticket-writing workflow-pr) ;;
         agent_documenter) selected+=(ticket-writing workflow-pr) ;;
@@ -222,6 +224,7 @@ while (( index < ${#selected[@]} )); do
     case "$name" in
         workflow-pr) dependencies=(workflow-commit) ;;
         workflow-youtrack) dependencies=(ticket-writing) ;;
+        workflow-release) dependencies=(workflow-youtrack) ;;
 
     esac
     for dependency in ${dependencies[@]+"${dependencies[@]}"}; do

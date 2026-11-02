@@ -7,6 +7,7 @@ role.planner=roadmap_design
 role.coder=none
 role.tester=backend_tester
 role.documenter=none
+role.releaser=none
 required_roles=coordinator,coder,tester
 stages=code,test,commit,verify_ticket,publish_pr
 base_branch=main
@@ -41,3 +42,12 @@ merge=explicit
 # route.documenter.agents=agent_documenter
 # route.documenter.internal=internal_documenter
 # route.documenter.users=user_documenter
+
+# To assess release readiness when an Epic has no open descendants on the current board:
+# replace role.releaser=none above and replace stages with the desired stage list.
+# role.releaser=release_assessor
+# stages=code,test,commit,verify_ticket,publish_pr,check_release
+# AGENTS.md must identify the YouTrack board, board membership/backlog/sprint rules,
+# open/resolved states, Epic relationships, and required release evidence.
+# check_release is also suitable for an explicitly requested post-merge coordinator check.
+# It does not install a watcher. Release gaps are always reported, never auto-repaired.

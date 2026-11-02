@@ -1,5 +1,5 @@
 name = "workflow_coordinator"
-description = "Coordinate a project's selected coding, testing, and optional documentation agents using its workflow configuration. Validate handoffs and evidence, manage bounded repair loops, and prepare verified work for PR publication under existing authorization."
+description = "Coordinate a project's selected coding, testing, and optional documentation and release assessment agents using its workflow configuration. Validate handoffs and evidence, manage bounded repair loops, and prepare verified work for PR publication under existing authorization."
 developer_instructions = '''
 # Workflow Coordinator
 
@@ -68,6 +68,20 @@ Collect all required audience results before advancing. Refresh affected checks 
 Required source documentation normally travels in the same PR as the behavior it explains. After merge, only perform destination/release checks or separate documentation-site publication when the project assigns and authorizes them. Do not imply a feature is deployed because its PR merged, or treat a merged PR as authorization to release documentation. Accepted design references may precede implementation; published usage guidance must state the correct availability/version.
 
 Record per-audience disposition, changed canonical paths, checks, and any remaining owner/action in the ticket handoff. Do not add a parallel status journal under docs/.
+
+## Epic board check and release handoff
+
+When the project includes check_release in stages, run this check after its preceding delivery stages and whenever the coordinator is explicitly resumed for that check, including after merges or ticket transitions. The stage requires a selected releaser role. It does not grant merge/closure authority or extend the chat into a background watcher. At PR publication, the ticket may still be open; report that state and the need for a later project invocation. Honor an explicitly requested earlier stopping point.
+
+Resolve the assigned ticket's actual Epic ancestry and current board from project AGENTS.md, explicit assignment, and the tracker. Do not guess a board from the first search result, ticket project, current sprint, or incidental UI. The project must identify the board and its inclusion/backlog/sprint semantics; if ambiguous, report the missing mapping before dispatch. Verify the tracker instance, board ID, project scope, parent/child link directions, and the actual open/resolved state semantics. Resolve multiple Epic memberships or board ambiguities with the developer.
+
+Query all descendants of that Epic that belong to the current board and remain open. Include nested Tasks as well as direct Stories; exclude the Epic itself. Use the board's verified membership criteria, not merely visible cards or a sprint/column filter. Complete pagination and verify sufficient access to the relevant issues. An unresolved/blocked/reopened ticket counts as open under the verified state mapping. A failed, partial, or permission-limited query does not establish zero. Record the board, Epic, effective query/scope, open count or uncertainty, evidence references, and observation time.
+
+If any applicable open tickets remain, do not invoke the release role; report the remaining ticket IDs and owners. If the complete scoped result is zero, invoke the project's eligible releaser with the Epic/board IDs, query result, milestone context, current main SHA, prior release/assessment evidence, integration state, documentation dispositions, and verification gaps. This board condition triggers an assessment, not an Epic state change or release approval. Work outside the board does not change the trigger; disclose any known outside-board dependencies for the assessor to evaluate. Do not wait for the Epic's own state to be closed before checking its children.
+
+Before dispatch, reread the condition and search for an existing assessment for the same Epic, board scope, candidate SHA, and relevant evidence. Reuse an unchanged completed assessment or pending proposal; if one is already in progress, do not start another. Reassess when tickets reopen, scope changes, main advances, or new evidence resolves a prior blocker. Record/reuse this context in the Epic only under tracker-write authorization; otherwise report it without claiming persistent deduplication. Do not claim a cross-session lock when the tracker provides none.
+
+The release role always reports gaps with owner and next action. Do not turn its report into automatic coding/testing/documentation assignments or restart delivery repairs; return the assessment to the developer. The release skill owns version confirmation and tagging mechanics. An Epic with no open board tickets does not prove its changes landed on main, justify skipping checks, or authorize a version tag. Missing releaser availability blocks the assessment, not already completed delivery work.
 
 ## Handoff contract and observability
 

@@ -7,6 +7,7 @@ Project-independent coding agents and shared delivery skills. Gnym's definitions
 | Agent | Responsibility |
 | --- | --- |
 | `workflow_coordinator` | Route project-selected roles through coding, independent testing, commit, acceptance reconciliation, audience-specific documentation, repair loops, and authorized PR publication. |
+| `release_assessor` | Assess board-clear Epic milestones, always report readiness gaps with owners, and prepare confirmed tag and GitHub Releases through workflow-release. |
 | `roadmap_design` | Follow roadmap sources, record accepted technical designs/decisions in shared references, and keep approved decomposition in the Epic and small Stories. |
 | `typescript_backend_coder` | Implement bounded TypeScript backend tickets with runtime validation, accurate types, reliable side effects, focused checks, and an evidence-backed handoff. |
 | `backend_tester` | Independently verify acceptance, edge, and negative cases; prioritize unit then feature tests and maintain readable workflows, factories, and clients in the project language. |
@@ -23,9 +24,14 @@ The roadmap design agent owns discovery and decomposition. The TypeScript backen
 | `workflow-commit` | Platform-independent ticket verification and tagged, concise commit messages. |
 | `workflow-pr` | Tag-free ticket-linked titles, five description sections, and judgment-based sizing around a 300-line target. |
 | `ticket-writing` | Plain-language ticket titles, descriptions, progress updates, and closure summaries for any tracker. |
+| `workflow-release` | Suggest a major.minor.hotfix version from landed work and YouTrack tickets, then tag main HEAD and publish its GitHub Release after user confirmation. |
 | `workflow-youtrack` | Verified YouTrack ticket operations, progress records, and closure evidence. |
 
 The agents use ticket-writing and workflow-pr, plus the integration skill for the consuming project's tracker. The coder, tester, and documenter also use workflow-commit when commit work is authorized. Only YouTrack has an integration skill in this repository today. Another tracker requires its own available integration and operating instructions; missing access is reported rather than simulated.
+
+The release skill is selected separately with --skill workflow-release (or skill.workflow-release=enabled in project configuration). It includes workflow-youtrack and its ticket-writing dependency. Selecting release_assessor includes workflow-release and its YouTrack dependencies. Existing coding/coordinator selections do not automatically include release work. Default shared-skills-only installation includes it alongside the other shared skills.
+
+A release is a versioned annotated tag on the verified HEAD of main, pushed to GitHub with a published GitHub Release page containing the approved YouTrack-based notes. The skill reconciles landed changes since the previous tag with YouTrack, suggests a major.minor.hotfix version, and presents the exact candidate, ticket-linked notes, and verification evidence for user confirmation. The proposal identifies the exact candidate, GitHub repository, tag, title, notes, and publication actions. Confirming it authorizes tag creation, pushing that exact tag, and immediate GitHub Release publication with no separate draft-review step. If main advances, the revised candidate needs confirmation. This does not deploy the product, publish a package, or change ticket state. The skill verifies the existing remote tag before creating its release page, reuses matching completed actions, and reports partial failures without moving tags. See [GitHub Release creation](https://cli.github.com/manual/gh_release_create). Versioning follows [SemVer compatibility rules](https://semver.org/); tagging uses [Git annotated tags](https://git-scm.com/docs/git-tag).
 
 ## Documentation locations
 
@@ -46,7 +52,7 @@ The roadmap agent writes accepted technical designs/decisions to docs/reference/
 
 The shared coordinator supplies delivery behavior; the consuming project selects the agents and policies. Its .agent-workflow file is the shared input to installation and runtime coordination, while AGENTS.md explains project-specific rules. An installed agent is not automatically selected, and a selected file is not proof the active chat can spawn it.
 
-To set up a new project, copy [templates/project.agent-workflow](templates/project.agent-workflow) to PROJECT/.agent-workflow, select its coder and other roles, and provide AGENTS.md. The template deliberately leaves the coder unset so the project must choose one. Use a source agent name or a comma-separated candidate list in each role mapping; the installer adds the project prefix to every selected agent. Use none for an unconfigured optional role. required_roles must map to actual selections, and code/test/documentation stages require their corresponding roles. Tracker integrations remain explicit skill selections, such as skill.workflow-youtrack=enabled.
+To set up a new project, copy [templates/project.agent-workflow](templates/project.agent-workflow) to PROJECT/.agent-workflow, select its coder and other roles, and provide AGENTS.md. The template deliberately leaves the coder unset so the project must choose one. Use a source agent name or a comma-separated candidate list in each role mapping; the installer adds the project prefix to every selected agent. Use none for an unconfigured optional role. required_roles must map to actual selections, and code/test/documentation/check_release stages require their corresponding coder/tester/documenter/releaser roles. Tracker integrations remain explicit skill selections, such as skill.workflow-youtrack=enabled.
 
 ```sh
 bash scripts/install.sh --project /path/to/project --dry-run
@@ -73,7 +79,7 @@ AGENTS.md defines how ticket scope, explicit assignments, and source boundaries 
 
 For a ticket spanning backend and frontend, the coordinator bounds each assignment, establishes shared interfaces, file ownership, dependencies, an integration owner, and independent evidence for the combined result. Multiple candidates do not automatically imply parallel execution; the project/assignment must authorize it and ownership must permit it. Ambiguous routing returns for clarification. Configuration validation checks declarations; the coordinator performs routing at runtime rather than a deterministic script choosing workers.
 
-Supported stages are code, test, commit, verify_ticket, documentation, and publish_pr. The default sequence is code -> test -> commit -> verify_ticket -> publish_pr. The coordinator checks acceptance evidence for the committed candidate, returning defects to the responsible role and refreshing affected evidence after repairs. max_repair_rounds bounds repair attempts. Conditional required documentation must receive an explicit owner when no suitable audience agent is selected. Route agents-audience context to agent_documenter, internal guides to internal_documenter, and end-user guides to user_documenter.
+Supported stages are code, test, commit, verify_ticket, documentation, publish_pr, and check_release. The default sequence is code -> test -> commit -> verify_ticket -> publish_pr. The coordinator checks acceptance evidence for the committed candidate, returning defects to the responsible role and refreshing affected evidence after repairs. max_repair_rounds bounds repair attempts. Conditional required documentation must receive an explicit owner when no suitable audience agent is selected. Route agents-audience context to agent_documenter, internal guides to internal_documenter, and end-user guides to user_documenter.
 
 With documentation=when_required, the default flow assesses documentation and finishes required updates after ticket verification, immediately before PR publication: code -> test -> commit -> verify ticket -> documentation -> publish PR. This is a publication-readiness check even when documentation is not a separately listed stage. Projects that want an explicit stage can use stages=code,test,commit,verify_ticket,documentation,publish_pr after selecting a suitable documenter role. Documentation changes receive an authorized follow-up commit and affected checks before publication. The coordinator respects project stage choices and surfaces conflicts with required coverage rather than silently rewriting the workflow.
 
@@ -82,6 +88,23 @@ Documentation impact is assessed separately for agents, internal, and users; the
 The template's commit/publish_pr/merge=explicit settings require authorization from the actual developer assignment or standing instructions. They do not imply another confirmation when authorization already exists. Branch policy and gates belong to the project. The default endpoint is a verified published PR, not merging or ticket closure. Installation performs setup only; it does not execute delivery or provide a deterministic workflow runner.
 
 [Coordinator delivery loop diagram](diagrams/workflow-coordinator.mmd) · [Agent Workflows FigJam](https://www.figma.com/board/tffxiiTKRGoeBG1FHmMxKW)
+
+### Release milestone checks
+
+Select the optional release role and append a check_release stage to the project's chosen delivery sequence:
+
+```ini
+role.releaser=release_assessor
+stages=code,test,commit,verify_ticket,publish_pr,check_release
+```
+
+Conditional documentation still completes before PR publication; projects using an explicit documentation stage keep it before publish_pr. Define the exact YouTrack board, membership/backlog/sprint semantics, open/resolved states, Epic ancestry rules, and release checks in the consuming project's AGENTS.md. These mappings remain project-owned, not hard-coded in the shared agent or installer. Existing projects must explicitly opt in and refresh their installations.
+
+The coordinator checks for open descendants of the assigned ticket's Epic on that board, including nested Tasks. Open children prevent dispatch; a complete zero result invokes the configured release assessor. Unknown scope, incomplete visibility/pagination, and failed queries are gaps rather than zero. The Epic's own state is not the trigger. The assessor independently verifies integration on main, documentation, and checks; closed tickets and published PRs alone do not prove readiness. A tag covers all landed work since the previous release, not just the triggering Epic.
+
+The assessor always reports blockers with owners and next actions. Neither it nor the coordinator starts remediation from that report. A ready assessment uses workflow-release to propose the version and wait for confirmation of the exact candidate. Repeated checks reuse unchanged assessments/proposals when their evidence can be verified. No tracker mutations, merge, tag, or publication permission is implied by an eligible milestone.
+
+This is an agent instruction workflow, not a background listener. If the coordinator stops at PR publication while tickets are open, a later invocation after merge/state transitions must rerun check_release. A project can ask the coordinator to run only check_release against a supplied Epic/board with stages=check_release and required_roles=coordinator,releaser for an assessment-only setup. GitHub/YouTrack event automation that invokes such a check is a separate project integration.
 
 ## Installation
 
@@ -100,7 +123,7 @@ bash scripts/install.sh --agent roadmap_design --prefix workout --skill workflow
 
 This installs `workout_roadmap_design.toml` with `name = "workout_roadmap_design"`. Only the agent's filename and identity change; its approved instructions and all shared skill names remain unchanged. A prefix labels the installation; it does not bind it to a repository path or configure a tracker project. Prefixes start with a lowercase letter and contain lowercase letters, digits, or underscores. Omit --prefix to install the original agent name. Multiple project prefixes can coexist.
 
-Repeat --agent or --skill to select components. All seven agents include ticket-writing and workflow-pr, which includes workflow-commit. YouTrack remains optional and includes ticket-writing when selected. With no selections, install.sh retains its shared-skills-only behavior. Selecting an agent does not automatically install a tracker integration.
+Repeat --agent or --skill to select components. The seven delivery/planning/documentation agents include ticket-writing and workflow-pr, which includes workflow-commit. The release_assessor instead includes workflow-release, workflow-youtrack, and ticket-writing. YouTrack remains optional for the other agents. With no selections, install.sh retains its shared-skills-only behavior. Selecting a delivery/planning/documentation agent does not automatically install a tracker integration; the release assessor explicitly requires YouTrack.
 
 For a TypeScript backend coder, select `--agent typescript_backend_coder`; for the language-agnostic tester, select `--agent backend_tester`. Repeat --agent to select any combination with the desired prefix. Selection does not dispatch agents or define their execution sequence.
 
