@@ -3,7 +3,7 @@
 set -euo pipefail
 
 usage() {
-    echo 'Usage: scripts/install.sh [--project DIRECTORY] [--skill NAME ...] [--agent NAME ...] [--prefix PROJECT] [--target SKILLS_DIRECTORY] [--agents-target DIRECTORY] [--dry-run] [--force] [--list]'
+    echo 'Usage: scripts/install.sh [--project DIRECTORY [--workflow ticket|sprint]] [--skill NAME ...] [--agent NAME ...] [--prefix PROJECT] [--target SKILLS_DIRECTORY] [--agents-target DIRECTORY] [--dry-run] [--force] [--list]'
 }
 fail() { echo "$*" >&2; exit 2; }
 
@@ -34,16 +34,20 @@ agent_selected=()
 agent_target="${CODEX_HOME:-$HOME/.codex}/agents"
 prefix=''
 project=''
+workflow=''
 manual_selection=false
 while (( $# )); do
     case "$1" in
         --dry-run) dry_run=true; shift ;;
         --force) force=true; shift ;;
-        --project|--target|--skill|--agent|--agents-target|--prefix)
+        --project|--workflow|--target|--skill|--agent|--agents-target|--prefix)
             (( $# >= 2 )) && [[ -n "$2" && "$2" != --* ]] || fail "$1 requires a value"
-            if [[ "$1" != --project ]]; then manual_selection=true; fi
+            if [[ "$1" != --project && "$1" != --workflow ]]; then manual_selection=true; fi
             case "$1" in
                 --project) project="$2" ;;
+                --workflow)
+                    [[ -z "$workflow" ]] || fail '--workflow can be specified only once'
+                    case "$2" in ticket|sprint) workflow="$2" ;; *) fail '--workflow must be ticket or sprint' ;; esac ;;
                 --target) target="$2" ;;
                 --skill) selected+=("$2") ;;
                 --agent) agent_selected+=("$2") ;;
@@ -63,6 +67,7 @@ while (( $# )); do
         *) usage >&2; fail "Unknown argument: $1" ;;
     esac
 done
+[[ -z "$workflow" || -n "$project" ]] || fail '--workflow requires --project'
 
 # Project mode reads declarative data, never evaluates shell code or edits AGENTS.md.
 if [[ -n "$project" ]]; then
@@ -80,6 +85,8 @@ if [[ -n "$project" ]]; then
     route_agents=()
     required_roles=''
     stages=''
+    project_workflow=ticket
+    sprint_role=''
     while IFS= read -r line || [[ -n "$line" ]]; do
         line="${line%$'\r'}"
         [[ -z "$line" || "$line" == \#* ]] && continue
@@ -92,12 +99,15 @@ if [[ -n "$project" ]]; then
         keys+=("$key")
         case "$key" in
             prefix) prefix="$value" ;;
+            workflow)
+                case "$value" in ticket|sprint) project_workflow="$value" ;; *) fail 'Project workflow must be ticket or sprint' ;; esac ;;
             role.*)
                 role="${key#role.}"
                 [[ "$role" =~ ^[a-z][a-z0-9_]*$ ]] || fail "Invalid role name: $line"
                 [[ "$value" =~ ^[a-z][a-z0-9_]*(,[a-z][a-z0-9_]*)*$ ]] || fail "Invalid role agent list: $line"
                 role_names+=("$role")
                 role_agents+=("$value")
+                if [[ "$role" == sprint ]]; then sprint_role="$value"; fi
                 if [[ "$value" != none ]]; then
                     IFS=',' read -r -a members <<< "$value"
                     seen_members=','
@@ -127,8 +137,21 @@ if [[ -n "$project" ]]; then
             *) fail "Unknown project configuration key: $key" ;;
         esac
     done < "$config"
-    [[ -n "$prefix" && "$prefix" =~ ^[a-z][a-z0-9_]*$ ]] || fail 'Project prefix is missing or invalid'
     [[ -n "$required_roles" && -n "$stages" ]] || fail 'Project requires required_roles and stages'
+    [[ -z "$workflow" || "$workflow" == "$project_workflow" ]] || fail "Requested workflow $workflow differs from project workflow $project_workflow; set workflow=$workflow in .agent-workflow first"
+    if [[ "$project_workflow" == sprint ]]; then
+        case "$sprint_role" in
+            '')
+                agent_selected+=(sprint_coordinator)
+                role_names+=(sprint)
+                role_agents+=(sprint_coordinator) ;;
+            none) fail 'workflow=sprint conflicts with role.sprint=none' ;;
+        esac
+        required_roles="$required_roles,coordinator,coder,tester"
+    elif [[ -n "$sprint_role" && "$sprint_role" != none ]]; then
+        fail 'The sprint role requires workflow=sprint'
+    fi
+    [[ -n "$prefix" && "$prefix" =~ ^[a-z][a-z0-9_]*$ ]] || fail 'Project prefix is missing or invalid'
     # Resolve routes after all roles are read, regardless of declaration order.
     for ((route_index=0; route_index<${#route_roles[@]}; route_index++)); do
         found=false
@@ -173,6 +196,11 @@ if [[ -n "$project" ]]; then
             commit|verify_ticket|publish_pr) : ;;
             *) fail "Unknown project workflow stage: $stage" ;;
         esac
+        if [[ "$project_workflow" == sprint ]]; then
+            case "$stage" in
+                publish_pr|check_release) fail "Sprint projects must remove $stage from ticket stages; the sprint coordinator owns publication" ;;
+            esac
+        fi
         if [[ -n "$needed_role" ]]; then
             found=false
             for ((index=0; index<${#role_names[@]}; index++)); do
@@ -185,6 +213,7 @@ if [[ -n "$project" ]]; then
     target="$project/.agents/skills"
     agent_target="$project/.codex/agents"
     echo "Project workflow: $config"
+    echo "Workflow selection: $project_workflow"
 fi
 
 if [[ -n "$prefix" ]] && (( ${#agent_selected[@]} == 0 )); then
@@ -194,6 +223,7 @@ for agent in ${agent_selected[@]+"${agent_selected[@]}"}; do
     case "$agent" in
         roadmap_design) selected+=(ticket-writing workflow-pr) ;;
         workflow_coordinator) selected+=(ticket-writing workflow-pr) ;;
+        sprint_coordinator) selected+=(workflow-pr workflow-youtrack) ;;
         release_assessor) selected+=(workflow-release) ;;
         typescript_backend_coder) selected+=(ticket-writing workflow-pr) ;;
         backend_tester) selected+=(ticket-writing workflow-pr) ;;

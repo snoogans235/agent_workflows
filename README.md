@@ -7,6 +7,7 @@ Project-independent coding agents and shared delivery skills. Gnym's definitions
 | Agent | Responsibility |
 | --- | --- |
 | `workflow_coordinator` | Route project-selected roles through coding, independent testing, commit, acceptance reconciliation, audience-specific documentation, repair loops, and authorized PR publication. |
+| `sprint_coordinator` | Drain a YouTrack sprint into a robot-named branch using isolated ticket worktrees and open a single PR to main. |
 | `release_assessor` | Assess board-clear Epic milestones, always report readiness gaps with owners, and prepare confirmed tag and GitHub Releases through workflow-release. |
 | `roadmap_design` | Follow roadmap sources, record accepted technical designs/decisions in shared references, and keep approved decomposition in the Epic and small Stories. |
 | `typescript_backend_coder` | Implement bounded TypeScript backend tickets with runtime validation, accurate types, reliable side effects, focused checks, and an evidence-backed handoff. |
@@ -89,6 +90,36 @@ The template's commit/publish_pr/merge=explicit settings require authorization f
 
 [Coordinator delivery loop diagram](diagrams/workflow-coordinator.mmd) · [Agent Workflows FigJam](https://www.figma.com/board/tffxiiTKRGoeBG1FHmMxKW)
 
+### Sprint delivery
+
+Each project has one delivery workflow in `.agent-workflow`. Existing configurations without a `workflow` key use ticket delivery. To switch a configured project to sprint delivery, set these keys, retaining any explicit documentation stage.
+
+```ini
+workflow=sprint
+stages=code,test,commit,verify_ticket
+```
+
+The sprint coordinator owns the PR to main and hands off tickets for implementation, independent testing, and documentation. The workflow coordinator remains installed to support those internal handoffs. Move per-ticket `publish_pr` and `check_release` out of the sprint project's stage list. The installer checks the designated workflow, and the optional flag verifies that it matches your intent.
+
+```sh
+bash scripts/install.sh --project /path/to/project --workflow sprint --dry-run
+bash scripts/install.sh --project /path/to/project --workflow sprint
+```
+
+Omitting the flag uses the project designation. To switch back, set `workflow=ticket`, restore the ticket stages, and remove any explicit `role.sprint` selection. Reinstall after changing the designation. The installer preserves existing files and reports differing agent definitions for review before replacement with `--force`.
+
+In the project’s `AGENTS.md`, specify the YouTrack board, runnable states, dependency and tracker transition rules, and combined acceptance checks. The sprint agent installs workflow-pr and workflow-youtrack with their dependencies.
+
+Invoke the installed sprint coordinator with the exact board and sprint you created in YouTrack. Authorize the worktree and branch creation, ticket commits and local integration, tracker writes, and final push and PR you want the run to perform. The session needs the selected agents and verified access to read sprint membership and place the cleanup issue on that sprint. YouTrack supports a board assignment command when automatic assignment is unavailable. See [YouTrack board commands](https://www.jetbrains.com/help/youtrack/cloud/command-reference.html#boards).
+
+Start a fresh session in the product project after installation. Replace `project` with its configured prefix in this first-run prompt.
+
+> Run `project_sprint_coordinator` for YouTrack board [board link] and sprint [exact sprint name or link]. Use Tik-Tok as the delivery alias. Create the sprint and ticket branches and worktrees, commit and integrate verified ticket changes into the sprint branch, make the project’s authorized tracker updates and add the cleanup issue to the same sprint. Push the sprint branch and open its PR to main after the combined checks pass. Stop if a significant blocker prevents further work.
+
+The coordinator picks a robot alias such as Tik-Tok and creates `sprint/tik-tok` from remote main. It takes the next ready ticket in board order, runs the existing code, test, and documentation workflow in a dedicated worktree, and integrates the verified result locally. It refreshes the queue after each ticket and continues while independent work is runnable. When delivery is accounted for, it adds `Tik-Tok cleanup` to the same sprint, runs combined checks, and routes necessary fixes through the same workflow before opening the single PR to main. An unresolved blocker or an unverifiable queue stops the affected run.
+
+The sprint loop runs in the active session. Resume an interrupted run with the same sprint and branch so it can reconcile prior Git and YouTrack evidence. After PR review and authorized merge, use the existing release workflow to verify main and confirm the exact version candidate.
+
 ### Release milestone checks
 
 Select the optional release role and append a check_release stage to the project's chosen delivery sequence:
@@ -123,7 +154,7 @@ bash scripts/install.sh --agent roadmap_design --prefix workout --skill workflow
 
 This installs `workout_roadmap_design.toml` with `name = "workout_roadmap_design"`. Only the agent's filename and identity change; its approved instructions and all shared skill names remain unchanged. A prefix labels the installation; it does not bind it to a repository path or configure a tracker project. Prefixes start with a lowercase letter and contain lowercase letters, digits, or underscores. Omit --prefix to install the original agent name. Multiple project prefixes can coexist.
 
-Repeat --agent or --skill to select components. The seven delivery/planning/documentation agents include ticket-writing and workflow-pr, which includes workflow-commit. The release_assessor instead includes workflow-release, workflow-youtrack, and ticket-writing. YouTrack remains optional for the other agents. With no selections, install.sh retains its shared-skills-only behavior. Selecting a delivery/planning/documentation agent does not automatically install a tracker integration; the release assessor explicitly requires YouTrack.
+Repeat --agent or --skill to select components. The ticket delivery/planning/documentation agents include ticket-writing and workflow-pr, which includes workflow-commit. The release_assessor instead includes workflow-release, workflow-youtrack, and ticket-writing. YouTrack remains optional for the other agents. With no selections, install.sh retains its shared-skills-only behavior. Selecting a delivery/planning/documentation agent does not automatically install a tracker integration; the release assessor explicitly requires YouTrack.
 
 For a TypeScript backend coder, select `--agent typescript_backend_coder`; for the language-agnostic tester, select `--agent backend_tester`. Repeat --agent to select any combination with the desired prefix. Selection does not dispatch agents or define their execution sequence.
 

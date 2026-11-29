@@ -495,4 +495,33 @@ cmp -s "$scratch/release-valid-config" "$release_project/.agent-workflow" || fai
 bash "$scripts_dir/install.sh" --project "$release_project" >"$output"
 [[ "$(grep -c '^unchanged ' "$output")" == 7 ]] || fail 'Release project repeat install changed components'
 echo 'PASS: release assessor prefix, instructions, dependencies, repeat install, missing-role preflight, and assessment-only project setup'
+sprint_project="$scratch/sprint-project"
+mkdir -p "$sprint_project"
+echo "# Sprint fixture" >"$sprint_project/AGENTS.md"
+sed "s/^role.coder=none$/role.coder=typescript_backend_coder/" "$scripts_dir/../templates/project.agent-workflow" >"$sprint_project/.agent-workflow"
+if bash "$scripts_dir/install.sh" --project "$sprint_project" --workflow sprint --dry-run >"$output" 2>&1; then fail "Sprint override accepted for ticket project"; fi
+sed 's/^workflow=ticket$/workflow=sprint/' "$sprint_project/.agent-workflow" >"$scratch/sprint-with-ticket-stages"
+cp "$scratch/sprint-with-ticket-stages" "$sprint_project/.agent-workflow"
+if bash "$scripts_dir/install.sh" --project "$sprint_project" --dry-run >"$output" 2>&1; then fail "Sprint accepted ticket publication stage"; fi
+sed 's/^stages=code,test,commit,verify_ticket,publish_pr$/stages=code,test,commit,verify_ticket/' "$scratch/sprint-with-ticket-stages" >"$sprint_project/.agent-workflow"
+cp "$sprint_project/.agent-workflow" "$scratch/sprint-config"
+bash "$scripts_dir/install.sh" --project "$sprint_project" --workflow sprint --dry-run >"$output"
+grep -q 'project_sprint_coordinator.toml' "$output" || fail "Sprint preview omitted coordinator"
+[[ ! -e "$sprint_project/.codex" && ! -e "$sprint_project/.agents" ]] || fail "Sprint preview wrote files"
+bash "$scripts_dir/install.sh" --project "$sprint_project" --workflow sprint >"$output"
+cmp -s "$scratch/sprint-config" "$sprint_project/.agent-workflow" || fail "Sprint selection rewrote project configuration"
+grep -Fqx 'name = "project_sprint_coordinator"' "$sprint_project/.codex/agents/project_sprint_coordinator.toml" || fail "Sprint agent identity was not prefixed"
+for skill in workflow-youtrack ticket-writing workflow-pr workflow-commit; do
+    [[ -f "$sprint_project/.agents/skills/$skill/SKILL.md" ]] || fail "Sprint skill missing: $skill"
+done
+[[ ! -e "$sprint_project/.agents/skills/workflow-release" ]] || fail "Sprint installation selected release publication"
+bash "$scripts_dir/install.sh" --project "$sprint_project" --workflow sprint >"$output"
+if grep -q "^installed " "$output"; then fail "Sprint repeat install wrote files"; fi
+echo "role.sprint=sprint_coordinator" >>"$sprint_project/.agent-workflow"
+if bash "$scripts_dir/install.sh" --project "$sprint_project" --workflow ticket --dry-run >"$output" 2>&1; then fail "Ticket override accepted for sprint project"; fi
+bash "$scripts_dir/install.sh" --project "$sprint_project" --dry-run >"$output"
+grep -q 'project_sprint_coordinator.toml' "$output" || fail "Configured sprint role was ignored"
+if bash "$scripts_dir/install.sh" --workflow sprint --dry-run >"$output" 2>&1; then fail "Sprint selection accepted without a project"; fi
+if bash "$scripts_dir/install.sh" --project "$sprint_project" --workflow unknown --dry-run >"$output" 2>&1; then fail "Unknown workflow accepted"; fi
+echo "PASS: workflow selection, sprint preview, dependencies, repeat install, and configured opt-in"
 echo 'All installer checks passed.'

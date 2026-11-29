@@ -2,6 +2,7 @@
 # Source names become PREFIX_NAME when installed. none explicitly disables a role.
 # Roles accept one agent or comma-separated candidates; every multi-agent candidate needs a scope route.
 prefix=project
+workflow=ticket
 role.coordinator=workflow_coordinator
 role.planner=roadmap_design
 role.coder=none
@@ -51,3 +52,9 @@ merge=explicit
 # open/resolved states, Epic relationships, and required release evidence.
 # check_release is also suitable for an explicitly requested post-merge coordinator check.
 # It does not install a watcher. Release gaps are always reported, never auto-repaired.
+
+# For sprint delivery, set workflow=sprint and stages=code,test,commit,verify_ticket above.
+# The installer selects sprint_coordinator automatically. An explicit role is optional.
+# role.sprint=sprint_coordinator
+# Define the sprint board, queue readiness, integration checks, and tracker transitions
+# in project AGENTS.md. Supply the exact sprint when invoking the workflow.
