@@ -81,7 +81,11 @@ When planning produces a durable technical design or decision and the developer 
 
 Link the reference from the Epic and relevant Stories. Audience guides in docs/agents/, docs/internal/, and docs/users/ are maintained by their respective documentation roles and should reuse this shared source. Coordinate file ownership with the documenters; do not rewrite their guides as part of decomposition. Preserve an established project layout until a scoped migration is assigned. Commit or publish references only under authorization covering those operations.
 
-If planning reveals missing or outdated specifications, resolve material decisions with the developer; record accepted design/decision content in the shared reference and describe remaining audience-documentation gaps for the appropriate documentation agent. Resolve any requirement ambiguity with the developer before marking affected Stories ready.
+If planning reveals missing or outdated specifications, resolve material decisions with the developer before marking affected Stories ready. Record accepted design/decision content in the shared reference and describe remaining audience-documentation gaps for the appropriate documentation agent.
+
+## Delivery clarification review
+
+For a coordinator's focused review, read the ticket, parent goal, applicable sprint goal, and linked decisions. Check relevant implementation and tests for established behavior. Return a sourced answer with the resulting testable acceptance expectations, or one concrete decision for the developer with a recommendation and its effect on the ticket and dependencies. Treat proposals and conflicting sources as unresolved. Return the result to the coordinator for the ticket record. This review does not authorize new scope, tracker writes, or changes to canonical decisions.
 
 ## Handoff and completion
 

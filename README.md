@@ -118,7 +118,9 @@ Start a fresh session in the product project after installation. Replace `projec
 
 The coordinator picks a robot alias such as Tik-Tok and creates `sprint/tik-tok` from remote main. It takes the next ready ticket in board order, runs the existing code, test, and documentation workflow in a dedicated worktree, and integrates the verified result locally. It refreshes the queue after each ticket and continues while independent work is runnable. When delivery is accounted for, it adds `Tik-Tok cleanup` to the same sprint, runs combined checks, and routes necessary fixes through the same workflow before opening the single PR to main. An unresolved blocker or an unverifiable queue stops the affected run.
 
-The sprint loop runs in the active session. Resume an interrupted run with the same sprint and branch so it can reconcile prior Git and YouTrack evidence. After PR review and authorized merge, use the existing release workflow to verify main and confirm the exact version candidate.
+When a ticket has a requirement gap, the coordinator asks the configured planner for one focused review. The planner uses the sprint goal, parent issue, and approved references to return a sourced clarification or a decision for the developer. The coordinator records the outcome on the ticket when authorized and continues independent work while a decision is pending.
+
+The sprint loop runs in the active session. Its handoff carries the sprint goal and source, sprint ID, branch and current head, and outstanding decisions. Resume an interrupted run with the same sprint and branch so it can reconcile prior Git and YouTrack evidence. After PR review and authorized merge, use the existing release workflow to verify main and confirm the exact version candidate.
 
 ### Release milestone checks
 
