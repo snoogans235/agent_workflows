@@ -42,11 +42,13 @@ bash "$scripts_dir/install.sh" --target "$release_target" --skill workflow-relea
 [[ "$(grep -c '^unchanged ' "$output")" == 3 ]] || fail 'Release repeat install changed components'
 echo 'PASS: release selection, preview, exact instructions, transitive dependencies, deduplication, and repeat installation'
 run
+skill_count=0
 for skill in "$source_dir"/*; do
     diff -qr "$skill" "$target/$(basename -- "$skill")" >/dev/null || fail 'Missing dependency or different installation'
+    skill_count=$((skill_count + 1))
 done
 run
-[[ "$(grep -c '^unchanged ' "$output")" == 5 ]] || fail 'Repeat install changed skills'
+[[ "$(grep -c '^unchanged ' "$output")" == "$skill_count" ]] || fail 'Repeat install changed skills'
 echo 'PASS: preview, dependencies, duplicate selections, paths with spaces, repeat install'
 
 printf '\nLocal edit\n' >> "$target/workflow-commit/SKILL.md"
