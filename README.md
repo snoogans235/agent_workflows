@@ -24,6 +24,7 @@ The roadmap design agent owns discovery and decomposition. The TypeScript backen
 | --- | --- |
 | `workflow-commit` | Platform-independent ticket verification and tagged, concise commit messages. |
 | `workflow-pr` | Tag-free ticket-linked titles, five description sections, and judgment-based sizing around a 300-line target. |
+| `pr-review` | Review any GitHub PR with `gh`, report T1–T5 findings with exact locations, and post a review when asked. |
 | `ticket-writing` | Plain-language ticket titles, descriptions, progress updates, and closure summaries for any tracker. |
 | `workflow-release` | Suggest a major.minor.hotfix version from landed work and YouTrack tickets, then tag main HEAD and publish its GitHub Release after user confirmation. |
 | `workflow-youtrack` | Verified YouTrack ticket operations, progress records, and closure evidence. |
