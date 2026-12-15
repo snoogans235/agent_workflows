@@ -57,9 +57,31 @@ The shared coordinator supplies delivery behavior; the consuming project selects
 To set up a new project, copy [templates/project.agent-workflow](templates/project.agent-workflow) to PROJECT/.agent-workflow, select its coder and other roles, and provide AGENTS.md. The template deliberately leaves the coder unset so the project must choose one. Use a source agent name or a comma-separated candidate list in each role mapping; the installer adds the project prefix to every selected agent. Use none for an unconfigured optional role. required_roles must map to actual selections, and code/test/documentation/check_release stages require their corresponding coder/tester/documenter/releaser roles. Tracker integrations remain explicit skill selections, such as skill.workflow-youtrack=enabled.
 
 ```sh
-bash scripts/install.sh --project /path/to/project --dry-run
-bash scripts/install.sh --project /path/to/project
+bash scripts/install.sh --platforms=chat-gpt --project /path/to/project --dry-run
+bash scripts/install.sh --platforms=chat-gpt --project /path/to/project
 ```
+
+To install or refresh the same selection for both Claude Code and ChatGPT
+(Codex), pass both platforms in one call:
+
+```sh
+bash scripts/install.sh --project /path/to/project --platforms=claude,chat-gpt --dry-run
+bash scripts/install.sh --project /path/to/project --platforms=claude,chat-gpt
+```
+
+Choose `--platforms=claude` or `--platforms=chat-gpt` for a single platform.
+The platform flag is required for installs and dry runs. Claude Code receives Markdown agents under
+`.claude/agents/` and skills under `.claude/skills/`. Its installed agent names
+use hyphens, so `demo_roadmap_design` becomes `demo-roadmap-design`. Codex
+continues to receive TOML agents under `.codex/agents/` and skills under
+`.agents/skills/`. The same `.agent-workflow` selects roles for both.
+
+For personal installs, Claude Code uses `~/.claude/` or `CLAUDE_CONFIG_DIR`.
+The `--target` and `--agents-target` overrides apply to Codex. Review
+conflicts before using `--force` to replace edited installations. Platform
+selection leaves previously installed files on other platforms in place.
+The installer copies agent definitions and skills. Configure connections such
+as YouTrack in each client as needed.
 
 Project mode installs agents into PROJECT/.codex/agents and skills into PROJECT/.agents/skills. It reads configuration as data, never executes it, and does not rewrite AGENTS.md or create tracker settings. It rejects duplicate/unknown keys, missing required roles, unsupported stages, and manual selection/target overrides combined with --project. Existing manual installation remains available below. Re-running setup does not prune old installations; obsolete definitions may remain available but are not selected by the project mappings.
 
@@ -103,8 +125,8 @@ stages=code,test,commit,verify_ticket
 The sprint coordinator owns the PR to main and hands off tickets for implementation, independent testing, and documentation. The workflow coordinator remains installed to support those internal handoffs. Move per-ticket `publish_pr` and `check_release` out of the sprint project's stage list. The installer checks the designated workflow, and the optional flag verifies that it matches your intent.
 
 ```sh
-bash scripts/install.sh --project /path/to/project --workflow sprint --dry-run
-bash scripts/install.sh --project /path/to/project --workflow sprint
+bash scripts/install.sh --platforms=chat-gpt --project /path/to/project --workflow sprint --dry-run
+bash scripts/install.sh --platforms=chat-gpt --project /path/to/project --workflow sprint
 ```
 
 Omitting the flag uses the project designation. To switch back, set `workflow=ticket`, restore the ticket stages, and remove any explicit `role.sprint` selection. Reinstall after changing the designation. The installer preserves existing files and reports differing agent definitions for review before replacement with `--force`.
@@ -151,11 +173,11 @@ bash scripts/install.sh --list
 Select an agent, give its installation a project prefix, and optionally include a tracker skill:
 
 ```sh
-bash scripts/install.sh --agent roadmap_design --prefix workout --skill workflow-youtrack --dry-run
-bash scripts/install.sh --agent roadmap_design --prefix workout --skill workflow-youtrack
+bash scripts/install.sh --platforms=chat-gpt --agent roadmap_design --prefix workout --skill workflow-youtrack --dry-run
+bash scripts/install.sh --platforms=chat-gpt --agent roadmap_design --prefix workout --skill workflow-youtrack
 ```
 
-This installs `workout_roadmap_design.toml` with `name = "workout_roadmap_design"`. Only the agent's filename and identity change; its approved instructions and all shared skill names remain unchanged. A prefix labels the installation; it does not bind it to a repository path or configure a tracker project. Prefixes start with a lowercase letter and contain lowercase letters, digits, or underscores. Omit --prefix to install the original agent name. Multiple project prefixes can coexist.
+This installs `workout_roadmap_design.toml` with `name = "workout_roadmap_design"` and the roadmap designer's configured Codex model. A prefix labels the installation and leaves the approved instructions and shared skill names intact. Prefixes start with a lowercase letter and contain lowercase letters, digits, or underscores. Omit --prefix to install the original agent name. Multiple project prefixes can coexist.
 
 Repeat --agent or --skill to select components. The ticket delivery/planning/documentation agents include ticket-writing and workflow-pr, which includes workflow-commit. The release_assessor instead includes workflow-release, workflow-youtrack, and ticket-writing. YouTrack remains optional for the other agents. With no selections, install.sh retains its shared-skills-only behavior. Selecting a delivery/planning/documentation agent does not automatically install a tracker integration; the release assessor explicitly requires YouTrack.
 
@@ -166,7 +188,7 @@ Both agent and skill conflicts are checked before either destination is changed.
 Install selected skills alone:
 
 ```sh
-bash scripts/install.sh --skill workflow-commit
+bash scripts/install.sh --platforms=chat-gpt --skill workflow-commit
 ```
 
 For definitions alone, without installing skill dependencies:
@@ -177,7 +199,17 @@ bash scripts/install_agents.sh --agent roadmap_design --prefix workout --dry-run
 
 Both scripts respect CODEX_HOME (default ~/.codex). The main installer accepts --target DIRECTORY for skills and --agents-target DIRECTORY for agents. The definitions-only installer uses --target DIRECTORY for agents. Preview and --list do not create destination directories. The repository source files and existing unprefixed installations are preserved.
 
-Agent definitions use the standalone TOML format described in the [official OpenAI documentation](https://learn.chatgpt.com/docs/agent-configuration/subagents). They inherit the parent session's model, permissions, and connected tools. The roadmap agent's repository read-only behavior is an instruction boundary, not a separate permissions override.
+### Agent model defaults
+
+[The model matrix](config/agent-models.ndjson) holds one JSON object per line. The `agent` field uses the unprefixed source name. The `claude` entry sets the model in Markdown frontmatter, and the `chat-gpt` entry sets the model and reasoning effort in Codex TOML.
+
+```json
+{"agent":"typescript_backend_coder","claude":{"model":"sonnet"},"chat-gpt":{"model":"gpt-6.2-sol","reasoning_effort":"medium"}}
+```
+
+Agent installation and its dry run require `jq` to read and validate the matrix. Skills-only installs, help, and listing do not require it. Use `--dry-run` to see the selected models. Existing agent files with different settings follow the normal conflict checks. Review the differences before replacing them with `--force`.
+
+Codex definitions use the standalone TOML format described in the [official OpenAI documentation](https://learn.chatgpt.com/docs/agent-configuration/subagents). Permissions and connected tools follow the parent session. The roadmap agent's repository read-only behavior is an instruction boundary.
 
 For definitions-only selection, --agent workflow_coordinator installs the generic coordinator without choosing its worker roles. Use project mode when the installer should coordinate those selections with the project.
 
@@ -197,7 +229,7 @@ For an implementation assignment after the project has configured its delivery w
 
 > Have workout_typescript_backend_coder implement [verified ticket], follow the project instructions and linked acceptance criteria, run focused checks, and return evidence for independent testing. Follow the project's existing delivery permissions.
 
-The coder's engineering baseline is strict, accurate types; runtime validation; cohesive functions/modules/classes; practical SOLID principles; explicit asynchronous and side-effect behavior; and focused tests. It does not prescribe a framework, database, branching hierarchy, or permission to publish. Project installation and assignment remain separate actions.
+The coder's engineering baseline covers strict types, runtime validation, clear module boundaries, explicit asynchronous and side-effect behavior, and focused tests. The project selects the framework, database, branching policy, and publication permissions. Project installation and assignment remain separate actions.
 
 For an independent testing assignment:
 

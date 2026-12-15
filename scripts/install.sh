@@ -3,7 +3,7 @@
 set -euo pipefail
 
 usage() {
-    echo 'Usage: scripts/install.sh [--project DIRECTORY [--workflow ticket|sprint]] [--skill NAME ...] [--agent NAME ...] [--prefix PROJECT] [--target SKILLS_DIRECTORY] [--agents-target DIRECTORY] [--dry-run] [--force] [--list]'
+    echo 'Usage: scripts/install.sh --platforms=chat-gpt|claude|claude,chat-gpt [--project DIRECTORY [--workflow ticket|sprint]] [--skill NAME ...] [--agent NAME ...] [--prefix PROJECT] [--target SKILLS_DIRECTORY] [--agents-target DIRECTORY] [--dry-run] [--force] [--list]'
 }
 fail() { echo "$*" >&2; exit 2; }
 
@@ -32,6 +32,10 @@ force=false
 selected=()
 agent_selected=()
 agent_target="${CODEX_HOME:-$HOME/.codex}/agents"
+claude_root="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+platforms=''
+platforms_set=false
+target_override=false
 prefix=''
 project=''
 workflow=''
@@ -40,6 +44,11 @@ while (( $# )); do
     case "$1" in
         --dry-run) dry_run=true; shift ;;
         --force) force=true; shift ;;
+        --platforms=*)
+            [[ "$platforms_set" == false ]] || fail '--platforms can be specified only once'
+            platforms="${1#*=}"
+            platforms_set=true
+            shift ;;
         --project|--workflow|--target|--skill|--agent|--agents-target|--prefix)
             (( $# >= 2 )) && [[ -n "$2" && "$2" != --* ]] || fail "$1 requires a value"
             if [[ "$1" != --project && "$1" != --workflow ]]; then manual_selection=true; fi
@@ -48,10 +57,10 @@ while (( $# )); do
                 --workflow)
                     [[ -z "$workflow" ]] || fail '--workflow can be specified only once'
                     case "$2" in ticket|sprint) workflow="$2" ;; *) fail '--workflow must be ticket or sprint' ;; esac ;;
-                --target) target="$2" ;;
+                --target) target="$2"; target_override=true ;;
                 --skill) selected+=("$2") ;;
                 --agent) agent_selected+=("$2") ;;
-                --agents-target) agent_target="$2" ;;
+                --agents-target) agent_target="$2"; target_override=true ;;
                 --prefix) prefix="$2" ;;
             esac
             shift 2 ;;
@@ -68,6 +77,12 @@ while (( $# )); do
     esac
 done
 [[ -z "$workflow" || -n "$project" ]] || fail '--workflow requires --project'
+[[ "$platforms_set" == true ]] || fail '--platforms is required; choose chat-gpt, claude, or both'
+case "$platforms" in
+    claude|chat-gpt|claude,chat-gpt|chat-gpt,claude) ;;
+    *) fail '--platforms must select claude, chat-gpt, or both once' ;;
+esac
+[[ "$target_override" == false || "$platforms" == *chat-gpt* ]] || fail 'Target overrides require chat-gpt; use CLAUDE_CONFIG_DIR for personal Claude installs'
 
 # Project mode reads declarative data, never evaluates shell code or edits AGENTS.md.
 if [[ -n "$project" ]]; then
@@ -212,6 +227,7 @@ if [[ -n "$project" ]]; then
     (( ${#agent_selected[@]} > 0 )) || fail 'Project selected no agents'
     target="$project/.agents/skills"
     agent_target="$project/.codex/agents"
+    claude_root="$project/.claude"
     echo "Project workflow: $config"
     echo "Workflow selection: $project_workflow"
 fi
@@ -270,36 +286,59 @@ done
 ordered=()
 while IFS= read -r name; do ordered+=("$name"); done < <(printf '%s\n' "${selected[@]}" | LC_ALL=C sort -u)
 selected=("${ordered[@]}")
-target="$(canonical_dir "$target")" || fail 'Target must resolve to a directory'
 home_dir="$(cd -- "$HOME" && pwd -P)"
-[[ "$target" != / && "$target" != "$home_dir" ]] || fail 'Refusing root or home as a skills directory'
-case "$target/" in "$source_dir/"*) fail 'Target overlaps skill sources' ;; esac
-case "$source_dir/" in "$target/"*) fail 'Target overlaps skill sources' ;; esac
-
+skill_targets=()
+agent_targets=()
+agent_platforms=()
+if [[ "$platforms" == *chat-gpt* ]]; then
+    skill_targets+=("$target")
+    agent_targets+=("$agent_target")
+    agent_platforms+=(chat-gpt)
+fi
+if [[ "$platforms" == *claude* ]]; then
+    skill_targets+=("$claude_root/skills")
+    agent_targets+=("$claude_root/agents")
+    agent_platforms+=(claude)
+fi
+skill_sources=()
+destinations=()
 actions=()
-for name in "${selected[@]}"; do
-    destination="$target/$name"
-    [[ ! -L "$destination" ]] || fail "Refusing symlink destination: $destination"
-    [[ ! -e "$destination" || -d "$destination" ]] || fail "Refusing non-directory destination: $destination"
-    if [[ -d "$destination" ]] && diff -qr "$source_dir/$name" "$destination" >/dev/null; then
-        actions+=(unchanged)
-    elif [[ -e "$destination" ]]; then
-        [[ "$force" == true ]] || fail "Differing installed skill: $destination. Review before using --force."
-        actions+=(replace)
-    else
-        actions+=(install)
-    fi
+for target in "${skill_targets[@]}"; do
+    target="$(canonical_dir "$target")" || fail 'Target must resolve to a directory'
+    [[ "$target" != / && "$target" != "$home_dir" ]] || fail 'Refusing root or home as a skills directory'
+    case "$target/" in "$source_dir/"*) fail 'Target overlaps skill sources' ;; esac
+    case "$source_dir/" in "$target/"*) fail 'Target overlaps skill sources' ;; esac
+    for name in "${selected[@]}"; do
+        destination="$target/$name"
+        for previous in ${destinations[@]+"${destinations[@]}"}; do
+            [[ "$previous" != "$destination" ]] || fail "Platform skill targets overlap: $destination"
+        done
+        destinations+=("$destination")
+        skill_sources+=("$source_dir/$name")
+        [[ ! -L "$destination" ]] || fail "Refusing symlink destination: $destination"
+        [[ ! -e "$destination" || -d "$destination" ]] || fail "Refusing non-directory destination: $destination"
+        if [[ -d "$destination" ]] && diff -qr "$source_dir/$name" "$destination" >/dev/null; then
+            actions+=(unchanged)
+        elif [[ -e "$destination" ]]; then
+            [[ "$force" == true ]] || fail "Differing installed skill: $destination. Review before using --force."
+            actions+=(replace)
+        else
+            actions+=(install)
+        fi
+    done
 done
 
-# Preflight both component types before either installer changes a destination.
-agent_options=(--target "$agent_target")
+# Preflight all agent destinations before making any changes.
+agent_options=()
 if [[ -n "$prefix" ]]; then agent_options+=(--prefix "$prefix"); fi
 if [[ "$force" == true ]]; then agent_options+=(--force); fi
 for agent in ${agent_selected[@]+"${agent_selected[@]}"}; do
     agent_options+=(--agent "$agent")
 done
 if (( ${#agent_selected[@]} > 0 )); then
-    bash "$scripts_dir/install_agents.sh" "${agent_options[@]}" --dry-run >/dev/null
+    for ((index=0; index<${#agent_platforms[@]}; index++)); do
+        bash "$scripts_dir/install_agents.sh" --platform "${agent_platforms[$index]}" --target "${agent_targets[$index]}" "${agent_options[@]}" --dry-run >/dev/null
+    done
 fi
 
 stage=''
@@ -320,10 +359,10 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-for ((index=0; index<${#selected[@]}; index++)); do
-    name="${selected[$index]}"
+for ((index=0; index<${#destinations[@]}; index++)); do
     action="${actions[$index]}"
-    destination="$target/$name"
+    destination="${destinations[$index]}"
+    target="$(dirname -- "$destination")"
     if [[ "$action" == unchanged ]]; then
         echo "unchanged $destination"
     elif [[ "$dry_run" == true ]]; then
@@ -331,7 +370,7 @@ for ((index=0; index<${#selected[@]}; index++)); do
     else
         mkdir -p -- "$target"
         stage="$(mktemp -d "$target/.agent-workflows.XXXXXX")"
-        cp -R -- "$source_dir/$name" "$stage/skill"
+        cp -R -- "${skill_sources[$index]}" "$stage/skill"
         if [[ "$action" == replace ]]; then mv -- "$destination" "$stage/backup"; fi
         mv -- "$stage/skill" "$destination"
         rm -rf -- "$stage"
@@ -341,7 +380,9 @@ for ((index=0; index<${#selected[@]}; index++)); do
 done
 if (( ${#agent_selected[@]} > 0 )); then
     if [[ "$dry_run" == true ]]; then agent_options+=(--dry-run); fi
-    bash "$scripts_dir/install_agents.sh" "${agent_options[@]}"
+    for ((index=0; index<${#agent_platforms[@]}; index++)); do
+        bash "$scripts_dir/install_agents.sh" --platform "${agent_platforms[$index]}" --target "${agent_targets[$index]}" "${agent_options[@]}"
+    done
 fi
 if [[ "$dry_run" == true ]]; then
     echo 'Dry run complete; no files written.'

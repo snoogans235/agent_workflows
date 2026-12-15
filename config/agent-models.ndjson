@@ -1,0 +1,9 @@
+{"agent":"agent_documenter","claude":{"model":"haiku"},"chat-gpt":{"model":"gpt-6-luna","reasoning_effort":"medium"}}
+{"agent":"backend_tester","claude":{"model":"sonnet"},"chat-gpt":{"model":"gpt-6.2-sol","reasoning_effort":"medium"}}
+{"agent":"internal_documenter","claude":{"model":"sonnet"},"chat-gpt":{"model":"gpt-6.2-sol","reasoning_effort":"medium"}}
+{"agent":"release_assessor","claude":{"model":"sonnet"},"chat-gpt":{"model":"gpt-6.2-sol","reasoning_effort":"medium"}}
+{"agent":"roadmap_design","claude":{"model":"opus"},"chat-gpt":{"model":"gpt-6.3-astra","reasoning_effort":"medium"}}
+{"agent":"sprint_coordinator","claude":{"model":"sonnet"},"chat-gpt":{"model":"gpt-6.2-sol","reasoning_effort":"medium"}}
+{"agent":"typescript_backend_coder","claude":{"model":"sonnet"},"chat-gpt":{"model":"gpt-6.2-sol","reasoning_effort":"medium"}}
+{"agent":"user_documenter","claude":{"model":"fable"},"chat-gpt":{"model":"gpt-6.1-terra","reasoning_effort":"medium"}}
+{"agent":"workflow_coordinator","claude":{"model":"sonnet"},"chat-gpt":{"model":"gpt-6.2-sol","reasoning_effort":"medium"}}

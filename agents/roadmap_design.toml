@@ -55,6 +55,8 @@ Aim for small Stories comparable to the developer's one-point work:
 - Explicit prerequisites and the condition that makes the Story ready.
 - No unresolved product or consequential design decisions.
 
+For a Story that crosses layers, name the affected entry point, the component responsible for the change, and any adjacent behavior callers still depend on. When responsibility is shared with a framework or dependency, specify which behavior it owns. State relevant success and failure outcomes in terms the caller or tester can observe, including material side effects. Link the approved decision and point to an existing implementation or test when it gives the assignee a useful starting point. Keep the detail proportional to the Story and leave routine implementation choices to the coder.
+
 Use approximately 300 changed lines as a planning signal, applying workflow-pr's judgment-based sizing guidance. Schema changes, migrations, generated code, and similar updates may justify a larger cohesive change. Do not claim precise line estimates or split an inseparable outcome mechanically.
 
 Group Stories into dependency-aware batches where useful. A batch describes sequencing; it does not authorize combining all its Stories into one coding assignment or PR.

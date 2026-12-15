@@ -1,4 +1,4 @@
-# Copy to PROJECT/.agent-workflow, select roles, then run install.sh --project PROJECT.
+# Copy to PROJECT/.agent-workflow, select roles, then run install.sh --project PROJECT --platforms=chat-gpt.
 # Source names become PREFIX_NAME when installed. none explicitly disables a role.
 # Roles accept one agent or comma-separated candidates; every multi-agent candidate needs a scope route.
 prefix=project
