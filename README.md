@@ -1,6 +1,6 @@
 # Agent Workflows
 
-Project-independent coding agents and shared delivery skills. Gnym's definitions and installations remain separate.
+Project-independent coding and writing agents with shared skills. Gnym's definitions and installations remain separate.
 
 ## Agents
 
@@ -15,6 +15,7 @@ Project-independent coding agents and shared delivery skills. Gnym's definitions
 | `agent_documenter` | Curate focused technical context for agents: decisions, invariants, quirks, preferred approaches, and grounded references, with a small AGENTS.md entry point. |
 | `internal_documenter` | Help developers and maintainers build, extend, debug, and operate the system, with common tasks first and deeper reference available when needed. |
 | `user_documenter` | Help end users get started, complete common tasks, explore advanced usage, and troubleshoot supported product behavior. |
+| [`technical_writer`](agents/technical_writer.toml) | Interview the author, develop an argument and ghostwrite technical essays, investigative series and analysis reports. |
 
 The roadmap design agent owns discovery and decomposition. The TypeScript backend coder owns implementation and focused verification. The backend tester owns independent verification and test support. The coordinator manages handoffs using the consuming project's configuration. The agents-audience documenter maintains focused technical context; the internal documenter writes developer/maintainer guides. The user documenter owns end-user product guides. The roadmap agent does not dispatch implementation or create parallel planning documents in docs/.
 
@@ -26,14 +27,28 @@ The roadmap design agent owns discovery and decomposition. The TypeScript backen
 | `workflow-pr` | Tag-free ticket-linked titles, five description sections, and judgment-based sizing around a 300-line target. |
 | `pr-review` | Review any GitHub PR with `gh`, report T1–T5 findings with exact locations, and post a review when asked. |
 | `ticket-writing` | Plain-language ticket titles, descriptions, progress updates, and closure summaries for any tracker. |
+| [`editorial-style`](skills/editorial-style/SKILL.md) | Voice, structure, examples and editing criteria for technical articles and LinkedIn posts. |
 | `workflow-release` | Suggest a major.minor.hotfix version from landed work and YouTrack tickets, then tag main HEAD and publish its GitHub Release after user confirmation. |
 | `workflow-youtrack` | Verified YouTrack ticket operations, progress records, and closure evidence. |
 
-The agents use ticket-writing and workflow-pr, plus the integration skill for the consuming project's tracker. The coder, tester, and documenter also use workflow-commit when commit work is authorized. Only YouTrack has an integration skill in this repository today. Another tracker requires its own available integration and operating instructions; missing access is reported rather than simulated.
+The delivery agents use ticket-writing and workflow-pr, plus the integration skill for the consuming project's tracker. The coder, tester, and documenter also use workflow-commit when commit work is authorized. Only YouTrack has an integration skill in this repository today. Another tracker requires its own available integration and operating instructions; missing access is reported rather than simulated.
 
 The release skill is selected separately with --skill workflow-release (or skill.workflow-release=enabled in project configuration). It includes workflow-youtrack and its ticket-writing dependency. Selecting release_assessor includes workflow-release and its YouTrack dependencies. Existing coding/coordinator selections do not automatically include release work. Default shared-skills-only installation includes it alongside the other shared skills.
 
 A release is a versioned annotated tag on the verified HEAD of main, pushed to GitHub with a published GitHub Release page containing the approved YouTrack-based notes. The skill reconciles landed changes since the previous tag with YouTrack, suggests a major.minor.hotfix version, and presents the exact candidate, ticket-linked notes, and verification evidence for user confirmation. The proposal identifies the exact candidate, GitHub repository, tag, title, notes, and publication actions. Confirming it authorizes tag creation, pushing that exact tag, and immediate GitHub Release publication with no separate draft-review step. If main advances, the revised candidate needs confirmation. This does not deploy the product, publish a package, or change ticket state. The skill verifies the existing remote tag before creating its release page, reuses matching completed actions, and reports partial failures without moving tags. See [GitHub Release creation](https://cli.github.com/manual/gh_release_create). Versioning follows [SemVer compatibility rules](https://semver.org/); tagging uses [Git annotated tags](https://git-scm.com/docs/git-tag).
+
+## Writing an article
+
+Selecting `technical_writer` installs only the writer and `editorial-style`. Preview a project-local Codex install from this repository, replacing `/path/to/blog` with your project directory. Remove `--dry-run` to install.
+
+```bash
+bash scripts/install.sh --platforms=chat-gpt --agent technical_writer \
+  --target /path/to/blog/.agents/skills --agents-target /path/to/blog/.codex/agents --dry-run
+```
+
+> Have technical_writer interview me about the opening essay in my MCP framework series. Use my notes and experiment plan. Help me explain why I suspect there's a gap and what would change my mind.
+
+The writer asks one question at a time. Review the outline and then the opening before it drafts the rest. Supply the underlying research and data. The writer checks specific claims and flags gaps for follow-up.
 
 ## Documentation locations
 
