@@ -246,6 +246,7 @@ for agent in ${agent_selected[@]+"${agent_selected[@]}"}; do
         agent_documenter) selected+=(ticket-writing workflow-pr) ;;
         internal_documenter) selected+=(ticket-writing workflow-pr) ;;
         user_documenter) selected+=(ticket-writing workflow-pr) ;;
+        technical_writer) selected+=(editorial-style) ;;
 
 
 

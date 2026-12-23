@@ -1,6 +1,7 @@
 {"agent":"agent_documenter","claude":{"model":"haiku"},"chat-gpt":{"model":"gpt-6-luna","reasoning_effort":"medium"}}
 {"agent":"backend_tester","claude":{"model":"sonnet"},"chat-gpt":{"model":"gpt-6.2-sol","reasoning_effort":"medium"}}
 {"agent":"internal_documenter","claude":{"model":"sonnet"},"chat-gpt":{"model":"gpt-6.2-sol","reasoning_effort":"medium"}}
+{"agent":"technical_writer","claude":{"model":"sonnet"},"chat-gpt":{"model":"gpt-6.2-sol","reasoning_effort":"medium"}}
 {"agent":"release_assessor","claude":{"model":"sonnet"},"chat-gpt":{"model":"gpt-6.2-sol","reasoning_effort":"medium"}}
 {"agent":"roadmap_design","claude":{"model":"opus"},"chat-gpt":{"model":"gpt-6.3-astra","reasoning_effort":"medium"}}
 {"agent":"sprint_coordinator","claude":{"model":"sonnet"},"chat-gpt":{"model":"gpt-6.2-sol","reasoning_effort":"medium"}}

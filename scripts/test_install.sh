@@ -48,6 +48,24 @@ done
 bash "$scripts_dir/install.sh" --platforms=chat-gpt --target "$release_target" --skill workflow-release >"$output"
 [[ "$(grep -c '^unchanged ' "$output")" == 3 ]] || fail 'Release repeat install changed components'
 echo 'PASS: release selection, preview, exact instructions, transitive dependencies, deduplication, and repeat installation'
+writer="$scratch/writer"
+install_writer() {
+    CLAUDE_CONFIG_DIR="$writer/.claude" bash "$scripts_dir/install.sh" --platforms=chat-gpt,claude \
+        --target "$writer/.agents/skills" --agents-target "$writer/.codex/agents" --agent technical_writer "$@" >"$output"
+}
+install_writer --dry-run
+[[ ! -e "$writer" ]] || fail 'Writer preview wrote files'
+install_writer
+diff -u "$scripts_dir/../agents/technical_writer.toml" <(without_model_settings "$writer/.codex/agents/technical_writer.toml")
+grep -Fqx 'name: technical-writer' "$writer/.claude/agents/technical-writer.md" || fail 'Missing Claude writer'
+for directory in "$writer/.agents/skills" "$writer/.claude/skills"; do
+    diff -qr "$source_dir/editorial-style" "$directory/editorial-style" || fail 'Missing editorial style'
+    [[ "$(ls -1 "$directory")" == editorial-style ]] || fail 'Writer installed unrelated skills'
+done
+install_writer
+[[ "$(grep -c '^unchanged ' "$output")" == 4 ]] || fail 'Writer repeat install changed components'
+echo 'PASS: standalone technical writer and editorial style on both platforms'
+
 run
 skill_count=0
 for skill in "$source_dir"/*; do
